@@ -35,6 +35,17 @@ public class GlobalExceptionHandler {
         response.put("error", "Resource Not Found");
         response.put("message", ex.getMessage());
 
+        return ResponseEntity.status(404).body(response);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, Object>> handleIllegalArgumentException(
+            IllegalArgumentException ex) {
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("status", 400);
+        response.put("error", "Bad Request");
+        response.put("message", ex.getMessage());
+
         return ResponseEntity.badRequest().body(response);
     }
 }

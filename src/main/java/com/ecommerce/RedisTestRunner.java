@@ -1,6 +1,5 @@
 package com.ecommerce;
 
-import ch.qos.logback.core.net.SyslogOutputStream;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
