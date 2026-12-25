@@ -31,6 +31,7 @@ public class CategoryService {
         Category category = new  Category();
 
         category.setCategoryName(request.getCategoryName());
+        category.setName(request.getCategoryName());
         category.setDescription(request.getDescription());
         category.setImage(request.getImage());
 
@@ -92,6 +93,7 @@ public class CategoryService {
                 new ResourceNotFoundException("Category with id " + id + " not found!"));
 
         category.setCategoryName(request.getCategoryName());
+        category.setName(request.getCategoryName());
         category.setDescription(request.getDescription());
         category.setImage(request.getImage());
 
