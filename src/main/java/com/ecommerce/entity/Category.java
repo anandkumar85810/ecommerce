@@ -19,9 +19,6 @@ public class Category {
     @Column(nullable = false, unique = true, length = 150)
     private String categoryName;
 
-    @Column(nullable = false, length = 150)
-    private String name;
-
     @Column(length = 500)
     private String description;
 

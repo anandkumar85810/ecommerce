@@ -15,4 +15,6 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     Optional<Order> findByIdAndUserId(Long id, Long userId);
 
     boolean existsByAddressId(Long addressId);
+
+    List<Order> findByAddressId(Long addressId);
 }

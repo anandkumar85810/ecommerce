@@ -56,6 +56,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         userDetailsService.loadUserByUsername(email);
 
                 if (jwtService.isTokenValid(token, userDetails.getUsername())
+                        && roleMatchesClaim(token, userDetails)
                         && userDetails.isEnabled()) {
 
                     UsernamePasswordAuthenticationToken authentication =
@@ -81,5 +82,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private boolean roleMatchesClaim(
+            String token,
+            UserDetails userDetails) {
+        String claimRole = jwtService.extractRole(token);
+        if (claimRole == null) {
+            return false;
+        }
+
+        String authority = "ROLE_" + claimRole;
+        return userDetails.getAuthorities().stream()
+                .anyMatch(grantedAuthority ->
+                        authority.equals(grantedAuthority.getAuthority()));
     }
 }

@@ -23,9 +23,33 @@ public class Order {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "address_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "address_id")
     private Address address;
+
+    @Column(length = 100)
+    private String deliveryFullName;
+
+    @Column(length = 15)
+    private String deliveryPhone;
+
+    @Column(length = 255)
+    private String deliveryAddressLine1;
+
+    @Column(length = 255)
+    private String deliveryAddressLine2;
+
+    @Column(length = 100)
+    private String deliveryCity;
+
+    @Column(length = 100)
+    private String deliveryState;
+
+    @Column(length = 100)
+    private String deliveryCountry;
+
+    @Column(length = 20)
+    private String deliveryPostalCode;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

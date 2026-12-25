@@ -4,6 +4,8 @@ import com.ecommerce.dto.request.UserRequest;
 import com.ecommerce.dto.response.UserResponse;
 import com.ecommerce.entity.Role;
 import com.ecommerce.entity.User;
+import com.ecommerce.dto.request.UserUpdateRequest;
+import com.ecommerce.exception.DuplicateResourceException;
 import com.ecommerce.exception.ResourceNotFoundException;
 import com.ecommerce.repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -24,6 +26,11 @@ public class UserService {
     }
 
     public UserResponse createUser(UserRequest request) {
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw new DuplicateResourceException(
+                    "Email " + request.getEmail() + " is already in use");
+        }
+
         User user = new User();
 
         user.setFullName(request.getFullName());
@@ -42,8 +49,8 @@ public class UserService {
         response.setPhone(savedUser.getPhone());
         response.setRole(savedUser.getRole());
         response.setActive(savedUser.getActive());
-        response.setCreatedAt(LocalDateTime.now());
-        response.setUpdatedAt(LocalDateTime.now());
+        response.setCreatedAt(savedUser.getCreatedAt());
+        response.setUpdatedAt(savedUser.getUpdatedAt());
 
         return response;
     }
@@ -54,6 +61,7 @@ public class UserService {
 
         UserResponse response = new UserResponse();
 
+        response.setId(user.getId());
         response.setFullName(user.getFullName());
         response.setEmail(user.getEmail());
         response.setPhone(user.getPhone());
@@ -84,13 +92,25 @@ public class UserService {
         }).toList();
     }
 
-    public UserResponse updateUser(Long id, UserRequest request) {
+    public UserResponse updateUser(Long id, UserUpdateRequest request) {
         User user = userRepository.findById(id).orElseThrow(() ->
                 new ResourceNotFoundException("User with id " + id + " not found!"));
+
+        userRepository.findByEmail(request.getEmail())
+                .filter(existingUser -> !existingUser.getId().equals(id))
+                .ifPresent(existingUser -> {
+                    throw new DuplicateResourceException(
+                            "Email " + request.getEmail() + " is already in use");
+                });
 
         user.setFullName(request.getFullName());
         user.setEmail(request.getEmail());
         user.setPhone(request.getPhone());
+
+        if (request.getPassword() != null
+                && !request.getPassword().isBlank()) {
+            user.setPassword(passwordEncoder.encode(request.getPassword()));
+        }
 
         User savedUser = userRepository.save(user);
 

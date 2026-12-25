@@ -3,6 +3,7 @@ package com.ecommerce.service;
 import com.ecommerce.dto.request.AddressRequest;
 import com.ecommerce.dto.response.AddressResponse;
 import com.ecommerce.entity.Address;
+import com.ecommerce.entity.Order;
 import com.ecommerce.entity.User;
 import com.ecommerce.exception.ResourceNotFoundException;
 import com.ecommerce.repository.AddressRepository;
@@ -93,12 +94,23 @@ public class AddressService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Address with id " + addressId + " not found!"));
 
-        if (orderRepository.existsByAddressId(addressId)) {
-            throw new IllegalStateException(
-                    "Address cannot be deleted because it is used by an order");
+        boolean wasDefault = Boolean.TRUE.equals(address.getIsDefault());
+
+        for (Order order : orderRepository.findByAddressId(addressId)) {
+            if (order.getDeliveryFullName() == null) {
+                order.setDeliveryFullName(address.getFullName());
+                order.setDeliveryPhone(address.getPhone());
+                order.setDeliveryAddressLine1(address.getAddressLine1());
+                order.setDeliveryAddressLine2(address.getAddressLine2());
+                order.setDeliveryCity(address.getCity());
+                order.setDeliveryState(address.getState());
+                order.setDeliveryCountry(address.getCountry());
+                order.setDeliveryPostalCode(address.getPostalCode());
+            }
+            order.setAddress(null);
+            orderRepository.save(order);
         }
 
-        boolean wasDefault = Boolean.TRUE.equals(address.getIsDefault());
         addressRepository.delete(address);
 
         if (wasDefault) {

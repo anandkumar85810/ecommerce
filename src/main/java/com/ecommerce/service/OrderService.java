@@ -62,6 +62,7 @@ public class OrderService {
         Order order = new Order();
         order.setUser(user);
         order.setAddress(address);
+        copyAddressSnapshot(order, address);
         order.setStatus(OrderStatus.PENDING);
 
         BigDecimal totalAmount = BigDecimal.ZERO;
@@ -115,21 +116,24 @@ public class OrderService {
         return buildOrderResponse(savedOrder);
     }
 
-    @Transactional(readOnly = true)
     public List<OrderResponse> getMyOrders() {
         User user = getAuthenticatedUser();
-        return orderRepository.findByUserIdOrderByCreatedAtDesc(user.getId())
-                .stream()
-                .map(this::buildOrderResponse)
+        List<Order> orders =
+                orderRepository.findByUserIdOrderByCreatedAtDesc(user.getId());
+        return orders.stream()
+                .map(order -> {
+                    ensureAddressSnapshot(order);
+                    return buildOrderResponse(order);
+                })
                 .toList();
     }
 
-    @Transactional(readOnly = true)
     public OrderResponse getMyOrderById(Long orderId) {
         User user = getAuthenticatedUser();
         Order order = orderRepository.findByIdAndUserId(orderId, user.getId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Order with id " + orderId + " not found!"));
+        ensureAddressSnapshot(order);
         return buildOrderResponse(order);
     }
 
@@ -188,7 +192,8 @@ public class OrderService {
         OrderResponse response = new OrderResponse();
         response.setId(order.getId());
         response.setUserId(order.getUser().getId());
-        response.setAddress(buildAddressResponse(order.getAddress()));
+        ensureAddressSnapshot(order);
+        response.setAddress(buildAddressSnapshot(order));
         response.setStatus(order.getStatus());
         response.setTotalAmount(order.getTotalAmount());
         response.setCreatedAt(order.getCreatedAt());
@@ -225,20 +230,38 @@ public class OrderService {
         return response;
     }
 
-    private AddressResponse buildAddressResponse(Address address) {
+    private void ensureAddressSnapshot(Order order) {
+        if (order.getDeliveryFullName() == null
+                && order.getAddress() != null) {
+            copyAddressSnapshot(order, order.getAddress());
+            orderRepository.save(order);
+        }
+    }
+
+    private void copyAddressSnapshot(Order order, Address address) {
+        order.setDeliveryFullName(address.getFullName());
+        order.setDeliveryPhone(address.getPhone());
+        order.setDeliveryAddressLine1(address.getAddressLine1());
+        order.setDeliveryAddressLine2(address.getAddressLine2());
+        order.setDeliveryCity(address.getCity());
+        order.setDeliveryState(address.getState());
+        order.setDeliveryCountry(address.getCountry());
+        order.setDeliveryPostalCode(address.getPostalCode());
+    }
+
+    private AddressResponse buildAddressSnapshot(Order order) {
         AddressResponse response = new AddressResponse();
-        response.setId(address.getId());
-        response.setFullName(address.getFullName());
-        response.setPhone(address.getPhone());
-        response.setAddressLine1(address.getAddressLine1());
-        response.setAddressLine2(address.getAddressLine2());
-        response.setCity(address.getCity());
-        response.setState(address.getState());
-        response.setCountry(address.getCountry());
-        response.setPostalCode(address.getPostalCode());
-        response.setIsDefault(address.getIsDefault());
-        response.setCreatedAt(address.getCreatedAt());
-        response.setUpdatedAt(address.getUpdatedAt());
+        if (order.getAddress() != null) {
+            response.setId(order.getAddress().getId());
+        }
+        response.setFullName(order.getDeliveryFullName());
+        response.setPhone(order.getDeliveryPhone());
+        response.setAddressLine1(order.getDeliveryAddressLine1());
+        response.setAddressLine2(order.getDeliveryAddressLine2());
+        response.setCity(order.getDeliveryCity());
+        response.setState(order.getDeliveryState());
+        response.setCountry(order.getDeliveryCountry());
+        response.setPostalCode(order.getDeliveryPostalCode());
         return response;
     }
 }

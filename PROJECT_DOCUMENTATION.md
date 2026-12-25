@@ -1,666 +1,747 @@
-# Electronics E-Commerce Project Documentation
+# Electronics E-Commerce Project Documentation and Independent Review
 
-## 1. Project Overview
+**Review date:** 2026-12-25  
+**Review scope:** Complete source tree, entity relationships, repositories, services, controllers, configuration, security, Maven build, packaged JAR startup, MySQL, Redis, and major API flows.
 
-Yeh project electronics items ko online bechne ke liye ek REST API-based e-commerce backend hai. Isme category, product, user aur JWT authentication modules implement kiye ja chuke hain.
+## 1. Overall Assessment
 
-Example electronics products:
+**Overall project quality score: 56/100**
 
-- Mobile phones
-- Laptops
-- Televisions
-- Headphones
-- Smartwatches
-- Computer accessories
-- Home appliances
+The project is a working prototype-level Spring Boot e-commerce backend. Authentication, catalog CRUD, carts, addresses, order placement, order items, and a mock payment flow are implemented. The customer flow is partially functional, but the project is not production-ready.
 
-## 2. Technology Stack
+**Overall status:** PARTIALLY COMPLETE
 
-| Component | Technology |
+**Production-readiness:** NOT READY
+
+The primary blockers are:
+
+- Payment success now confirms the order; real gateway verification remains unavailable.
+- Historical orders retain a live address relationship instead of an address snapshot.
+- Category entity now uses only `categoryName`; legacy physical `name` data is backfilled and migrated safely.
+- Hibernate `ddl-auto=validate` is enabled for database verification.
+- Flyway is configured to manage schema migrations.
+- Testing coverage is effectively limited to one context-load test.
+- No pagination, real payment gateway integration, refresh tokens, logout, or token revocation.
+
+## 2. Technology and Architecture
+
+| Component | Implementation |
 |---|---|
 | Language | Java 21 |
 | Framework | Spring Boot 4.1.1 |
-| Build Tool | Maven |
-| Database | MySQL |
+| Build Tool | Maven Wrapper |
+| Database | MySQL/MariaDB-compatible database |
+| Database name | `ecommerce_db` |
 | ORM | Spring Data JPA / Hibernate |
 | Security | Spring Security |
-| Authentication | JWT |
-| Password Encoding | BCrypt |
-| Cache | Redis |
+| Authentication | Stateless JWT |
+| Password encoding | BCrypt |
+| Cache | Redis / Spring Cache |
 | Validation | Jakarta Bean Validation |
-| API Style | REST |
+| API style | REST / JSON |
 
-## 3. System Architecture
-
-```text
-Client
-  |
-  | HTTP Request
-  v
-REST Controller
-  |
-  v
-Service / Business Logic
-  |
-  v
-Spring Data JPA Repository
-  |
-  v
-MySQL Database
-
-Authentication Request
-  |
-  v
-JWT Authentication Filter -> JWT Service -> Custom User Details Service
-
-Category Requests
-  |
-  v
-Redis Cache -> Service -> MySQL
-```
-
-The project follows a layered architecture:
-
-1. `controller` receives and validates HTTP requests.
-2. `service` implements business logic.
-3. `repository` performs database operations.
-4. `entity` represents JPA database tables.
-5. `dto` handles input and output data.
-6. `config` configures security and caching.
-7. `exception` provides centralized error responses.
-
-## 4. Work Completed Till Now
-
-### 4.1 Application Setup
-
-- Spring Boot application created.
-- Java 21 configured.
-- Maven wrapper added.
-- Spring Web, JPA, Security, Validation, Redis, Spring Cache, and MySQL dependencies configured.
-- Hibernate schema update enabled.
-- Server configured on port `8080`.
-
-### 4.2 Database Entities
-
-#### User
-
-Fields:
-
-- ID
-- Full name
-- Email
-- Password
-- Phone
-- Active status
-- Role
-- Created date
-- Updated date
-
-Roles supported:
-
-- `CUSTOMER`
-- `ADMIN`
-
-#### Category
-
-Fields:
-
-- ID
-- Category name
-- Description
-- Image URL
-- Active status
-- Created date
-- Updated date
-
-#### Product
-
-Fields:
-
-- ID
-- Product name
-- Description
-- Price
-- Stock quantity
-- SKU
-- Image URL
-- Active status
-- Category
-- Created date
-- Updated date
-
-### 4.3 Authentication
-
-The following authentication flow is implemented:
-
-1. User registers through `/api/auth/register`.
-2. Password is encoded using BCrypt.
-3. The user's role is assigned as `CUSTOMER`.
-4. Login validates email and password.
-5. JWT is generated on successful registration or login.
-6. JWT is required for protected API endpoints.
-7. The JWT filter loads the user and sets the Spring Security context.
-
-JWT configuration:
-
-- Token expiration: 15 minutes
-- Header format: `Authorization: Bearer <token>`
-- Stateless session management
-- CSRF disabled for stateless REST APIs
-
-### 4.4 Implemented CRUD APIs
-
-| Module | Endpoint | Operations |
-|---|---|---|
-| Authentication | `/api/auth/register` | Register |
-| Authentication | `/api/auth/login` | Login |
-| Users | `/api/users` | Create, read, update, delete |
-| Categories | `/api/categories` | Create, read, update, delete |
-| Products | `/api/products` | Create, read, update, delete |
-
-#### Product API
-
-- `POST /api/products`
-- `GET /api/products`
-- `GET /api/products/{id}`
-- `PUT /api/products/{id}`
-- `DELETE /api/products/{id}`
-
-#### Category API
-
-- `POST /api/categories`
-- `GET /api/categories`
-- `GET /api/categories/{id}`
-- `PUT /api/categories/{id}`
-- `DELETE /api/categories/{id}`
-
-#### User API
-
-- `POST /api/users`
-- `GET /api/users`
-- `GET /api/users/{id}`
-- `PUT /api/users/{id}`
-- `DELETE /api/users/{id}`
-
-### 4.5 Validation
-
-The project validates:
-
-- Required product name, price, stock quantity, SKU, and category
-- Non-negative stock quantity
-- Positive product price
-- Valid category names
-- Valid user email
-- Password length
-- Maximum field lengths
-
-Validation errors are returned in a structured JSON response.
-
-### 4.6 Redis Caching
-
-Redis caching is enabled for category data:
-
-- Category by ID cache
-- All categories cache
-- Cache entries expire after 10 minutes
-
-Category create operations clear category caches.
-
-### 4.7 Exception Handling
-
-Central exception handling is configured for:
-
-- Validation failures
-- Resource-not-found errors
-
-## 5. Environment Setup
-
-### Prerequisites
-
-- JDK 21
-- Maven
-- MySQL
-- Redis
-- IDE such as IntelliJ IDEA or VS Code
-
-### Required Environment Variables
+The project uses a layered technical-package structure:
 
 ```text
-DB_USERNAME=<mysql-username>
-DB_PASSWORD=<mysql-password>
-JWT_SECRET=<base64-encoded-secret-with-at-least-32-bytes>
+auth
+config
+controller
+dto/request
+dto/response
+entity
+exception
+repository
+service
 ```
 
-### Required Services
+The package structure is understandable and consistently uses controllers, services, repositories, entities, and DTOs. It is not module-oriented, so larger features such as Address, Order, and Payment are split across shared technical packages.
 
-MySQL database:
+The code is written in concrete service classes. There are no `ServiceImpl` classes or mapper classes.
 
-```text
-Database: ecommerce_db
-Host: localhost
-Port: 3306
-```
+## 2.1 Flyway Database Migration Strategy
 
-Redis:
+Flyway is enabled for schema management.
 
-```text
-Host: localhost
-Port: 6379
-```
+Configuration files:
 
-### Run the Application
+- `pom.xml`: Flyway core, Flyway MySQL, and Spring Boot Flyway starter dependencies.
+- `src/main/resources/application.properties`: Hibernate `ddl-auto=validate` and common Flyway settings.
+- `src/main/resources/application-local.properties`: local development baseline settings.
+- `src/main/resources/application-prod.properties`: production database URL and migration settings.
+- `src/main/resources/db/migration/V1__initial_schema.sql`: initial schema baseline for an empty database.
 
-Windows:
+Hibernate no longer generates or updates the schema. It validates the application entities against the migrated database.
 
-```bat
-mvnw.cmd spring-boot:run
-```
+Existing-database procedure:
 
-Maven:
+1. Take a `mysqldump` backup.
+2. Restore and test on a separate copy.
+3. Start the application with `spring.flyway.baseline-on-migrate=true`.
+4. Flyway creates `flyway_schema_history` and baselines the existing schema at version 1.
+5. V1 is not reapplied to the existing database because the baseline records the existing schema.
+6. Future schema changes must be added as new versioned migration files and deployed normally.
 
-```bat
-mvn spring-boot:run
-```
+Production configuration should set `spring.flyway.baseline-on-migrate=false` after the existing database has been baselined once.
 
-Base URL:
+## 3. Module-wise Review
 
-```text
-http://localhost:8080
-```
+### 3.1 Authentication
 
-## 6. Current Security Behavior
+**Status:** PARTIALLY COMPLETE
 
-- `/api/auth/**` is public.
-- All other endpoints require JWT authentication.
-- Passwords are stored as BCrypt hashes.
-- CSRF and HTTP Basic authentication are disabled.
-- Spring Security uses stateless sessions.
-- User account status is checked for login availability.
+Implemented:
 
-## 7. Known Current Limitations
+- Public register and login controllers.
+- BCrypt password hashing.
+- JWT generation with email subject and role claim.
+- JWT request filtering.
+- Stateless Spring Security sessions.
+- Disabled-account enforcement.
 
-The current project is a backend foundation and not yet a complete e-commerce system.
+Files:
 
-### 7.1 Missing Business Modules
+- `src/main/java/com/ecommerce/auth/controller/AuthController.java`
+- `src/main/java/com/ecommerce/auth/service/AuthService.java`
+- `src/main/java/com/ecommerce/auth/security/JwtService.java`
+- `src/main/java/com/ecommerce/auth/security/JwtAuthenticationFilter.java`
+- `src/main/java/com/ecommerce/auth/security/CustomUserDetailsService.java`
+- `src/main/java/com/ecommerce/config/SecurityConfig.java`
 
-- Shopping cart
-- Address management
-- Order management
-- Order item management
-- Payment processing
-- Invoice generation
-- Shipping tracking
-- Wishlist
-- Product reviews and ratings
-- Coupon and discount system
-- Return and refund management
-- Seller/vendor module
-- Inventory reservation
+Remaining issues:
 
-### 7.2 Missing Electronics-Specific Features
+- Role-based authorization rules are now implemented; remaining authorization improvements include refresh-token revocation and stricter API ownership testing.
+- No refresh-token flow.
+- No logout or server-side token revocation.
+- No login throttling or account lockout.
+- Authentication exceptions do not have fully consistent API responses.
+- CSRF is disabled as appropriate for stateless REST APIs, but CORS and rate limiting are absent.
 
-- Brand management
-- Product variants such as RAM, storage, color, and screen size
-- Product specifications
-- Warranty information
-- Replacement or repair policy
-- Serial number and IMEI tracking
-- Device compatibility
-- Product comparison
-- Product search with filters
-- Featured and recently viewed products
-- Stock availability alerts
+### 3.2 User Management
 
-### 7.3 Security and Authorization
+**Status:** PARTIALLY COMPLETE
 
-- Customer and admin roles exist, but endpoint authorization is not fully enforced.
-- Anyone authenticated can currently access user CRUD endpoints.
-- Admin-only operations are not restricted.
-- Refresh tokens are not implemented.
-- Token revocation and logout are not implemented.
-- No access/refresh token separation.
-- No account verification or forgot-password flow.
+Implemented:
 
-### 7.4 API and Code Quality
+- User entity and CRUD service/controller.
+- Unique email repository lookup.
+- BCrypt password hashing during registration.
+- Customer role assignment.
 
-- Not all exceptions are mapped to correct HTTP statuses.
-- `ResourceNotFoundException` currently returns HTTP 400 instead of 404.
-- User update does not validate or update the password.
-- Category update and delete do not clear Redis cache entries.
-- Products do not have Redis caching yet.
+Issues:
+
+- `getUserById()` now includes the user ID.
+- Direct `POST /api/users` rejects duplicate email addresses with HTTP 409.
+- `PUT /api/users/{id}` uses `UserUpdateRequest` and hashes an optional new password with BCrypt.
+- Email changes allow the current user's existing email and reject email addresses owned by another user.
+- Role and administrative privileges are not accepted or changed by the user update DTO.
+- User CRUD is not restricted to administrators or profile owners.
+- No pagination or dedicated update DTO.
+
+### 3.3 Category Management
+
+**Status:** PARTIALLY COMPLETE
+
+Implemented:
+
+- Category entity and CRUD APIs.
+- Redis cache for category-by-ID and all-category reads.
+- Category timestamps.
+
+Issues:
+
+- Category update and delete evict both category caches.
+- The canonical field is `categoryName`.
+- Legacy physical `name` data is migrated by `CategoryNameMigration`.
+- Duplicate category names are rejected by the service.
+- Category create, update, and delete cache entries are evicted.
+
+### 3.4 Product Management
+
+**Status:** PARTIALLY COMPLETE
+
+Implemented:
+
+- Product CRUD.
+- Category foreign-key relationship.
+- SKU uniqueness checks.
+- Price, stock, and SKU validation.
+- Pessimistic stock locking for checkout.
+
+Issues:
+
+- Create returns HTTP 200 instead of 201.
+- Delete returns HTTP 200 instead of 204.
+- No pagination, sorting, search, or filtering.
+- Product list loading can produce lazy-loading/N+1 behavior through the category relationship.
+- Product write operations are not role protected.
+- No database check constraints for negative stock or non-positive price.
+
+### 3.5 Cart and CartItem
+
+**Status:** PARTIALLY COMPLETE
+
+Implemented:
+
+- One cart per authenticated user.
+- CartItem unique cart/product constraint.
+- Add, increment, update, remove, clear, and summary operations.
+- Active-product and available-stock checks.
+- CartItem ownership verification.
+
+Issues:
+
+- `CartService` and `CartItemService` duplicate cart lookup, user lookup, ownership, stock validation, and CartItem mapping:
+  - `src/main/java/com/ecommerce/service/CartService.java`
+  - `src/main/java/com/ecommerce/service/CartItemService.java`
+- Both services expose overlapping add/update/remove behavior.
+- Concurrent duplicate-cart or duplicate-CartItem creation needs stronger database-level and service-level concurrency handling.
+- Cart update endpoint DTO includes `productId`, but the product ID is not used.
+- No pagination or sorting is required for normal carts but is useful for large data only.
+- The cart price snapshot is stored at `priceAtAddition`; totals use that snapshot, not the current product price.
+
+### 3.6 Address Management
+
+**Status:** BASIC CRUD COMPLETE
+
+Implemented:
+
+- Address entity with user ownership.
+- Create, read, update, delete, and default-address operations.
+- Address access and modification are filtered by authenticated user.
+- Addresses used by orders cannot be deleted.
+
+Verified behavior:
+
+- A second JWT user received HTTP 404 for another user's address.
+- Address default modification was also blocked for another user.
+
+Remaining issues:
+
+- Updating an address when it is used by an order is still allowed.
+- Historical order snapshots are independent of later address updates or deletion.
+- No address verification or geolocation validation.
+
+### 3.7 Order and OrderItem Management
+
+**Status:** PARTIALLY COMPLETE
+
+Implemented:
+
+- Order and OrderItem entities.
+- Owned-address validation.
+- Cart-to-order conversion.
+- Pessimistic native stock locking.
+- Stock deduction.
+- OrderItems with product-name, image, unit-price, and subtotal snapshots.
+- Cart clearing after placement.
+- Order history and individual owned-order retrieval.
+- Order cancellation with stock restoration.
+- OrderItem retrieval scoped to the owned order.
+
+Verified behavior:
+
+- A complete Address → Cart → Order → OrderItem flow created an order and cleared the cart.
+- Stock changed from 5 to 3 after ordering quantity 2.
+- A failed mock payment plus cancellation restored the stock.
+- An address used by an order could not be deleted and returned HTTP 409.
+
+Remaining issues:
+
+- Successful mock payment now updates the order status to `CONFIRMED`.
+- Cancellation does not update a successful refund workflow.
+- Address information is now snapshotted on the Order entity.
+- No delivery status update endpoint for administrators.
+- No shipment/tracking entity or status history.
+- No invoice, refund, or paid-cancellation workflow.
+- Order history is not paginated.
+- EntityGraph does not include `orderItems.product`, creating a possible lazy-loading/N+1 risk.
+
+### 3.8 Payment Management
+
+**Status:** MOCK ONLY
+
+Implemented:
+
+- One payment per order.
+- PENDING, SUCCESS, FAILED, refund-related, and mock-payment fields.
+- Mock success/failure processing.
+- Payment lookup by owned order.
+- Payment history for the authenticated user.
+
+Verified behavior:
+
+- Mock success produced `SUCCESS` and a `MOCK-<UUID>` transaction reference.
+- Mock failure produced `FAILED`.
+- Failed-payment cancellation restored stock.
+
+Remaining issues:
+
+- This is not real payment integration.
+- Mock success now confirms the order; real gateway verification is still not implemented.
+- No real gateway verification or webhook signature handling.
+- No idempotency key or gateway transaction ID model.
+- No refund implementation.
+- No retry or reconciliation flow.
+
+## 4. Entity and Database Relationship Review
+
+### 4.1 Implemented Relationships
+
+- `User` 1-to-1 `Cart`
+- `Cart` 1-to-many `CartItem`
+- `Product` 1-to-many `CartItem`
+- `User` 1-to-many `Address`
+- `User` 1-to-many `Order`
+- `Address` 1-to-many `Order`
+- `Order` 1-to-many `OrderItem`
+- `Product` 1-to-many `OrderItem`
+- `Order` 1-to-1 `Payment`
+- `Category` 1-to-many `Product`
+
+### 4.2 Relationship and constraint findings
+
+- Cart uses unique `user_id`.
+- CartItem uses a unique constraint on `(cart_id, product_id)`.
+- Payment uses a unique `order_id` foreign key.
+- Address, CartItem, Order, OrderItem, and Payment use required foreign keys.
+- Identity primary keys are used.
+- Enum values are stored as strings.
+- Timestamps are maintained with `@PrePersist` and `@PreUpdate`.
+
+Issues:
+
+- Category has one canonical `categoryName` field; legacy database `name` is migrated and removed.
+- Order address is not immutable.
+- Quantity and stock validity are not enforced as database check constraints.
+- Price and subtotal consistency are not enforced by database constraints.
+- No explicit foreign-key cascade policy was added for Address or historical order relationships.
+- Flyway V1 initial migration is present at `src/main/resources/db/migration/V1__initial_schema.sql`.
+- No explicit indexes were found for large order history or address lookup queries.
+- `spring.jpa.open-in-view=true` is active by default and was reported by Spring startup.
+
+## 5. Security Review
+
+### 5.1 What is working
+
+- Auth endpoints are public.
+- Protected endpoints require authentication.
+- Passwords use BCrypt.
+- JWT is signed using HMAC with a Base64-decoded secret of at least 32 bytes.
+- The JWT filter loads the current user and disables disabled accounts.
+- Cart, Address, Order, OrderItem, and Payment services verify authenticated user ownership.
+- Live cross-user address testing passed; another user received HTTP 404.
+- Live separate-cart testing passed; separate users received separate cart IDs.
+
+### 5.2 Critical security findings
+
+**Role-based endpoint authorization has been implemented**
+
+`src/main/java/com/ecommerce/config/SecurityConfig.java` now separates public authentication routes, customer/admin catalog reads, admin catalog writes, admin-only user management, and customer/admin ownership-based modules.
+
+Verified live test result:
+
+- An unauthenticated catalog request returned HTTP 401.
+- A JWT for a user with `ROLE_CUSTOMER` received HTTP 403 for category creation.
+
+**User management is restricted to ADMIN**
+
+`src/main/java/com/ecommerce/controller/UserController.java` is protected by `@PreAuthorize("hasRole('ADMIN')")` and HTTP authorization rules. Live testing returned HTTP 403 for CUSTOMER access.
+
+**Catalog administration is restricted to ADMIN**
+
+Category and Product POST, PUT, PATCH, and DELETE operations require `ROLE_ADMIN`. Customer and unauthenticated access is denied by both HTTP rules and method-level authorization.
+
+### 5.3 Other security findings
+
+- No logout or refresh-token flow.
+- No token revocation or account-token invalidation.
+- No login brute-force protection.
+- No CORS policy.
+- No rate limiting.
+- No authentication exception mapping for bad credentials, disabled accounts, or JWT failures.
+- No public/private catalog policy.
+- Security TRACE logging is enabled in `application.properties`.
+- JWT role claim is generated, but endpoint authorization does not inspect it.
+
+## 5.4 Role-based authorization implementation
+
+The following authorization fix is now implemented:
+
+- `/api/auth/**` remains public.
+- Product and category GET requests require `CUSTOMER` or `ADMIN`.
+- Product and category POST, PUT, PATCH, and DELETE requests require `ADMIN`.
+- `/api/users/**` requires `ADMIN`.
+- `/api/cart/**`, `/api/addresses/**`, `/api/orders/**`, and `/api/payments/**` require `CUSTOMER` or `ADMIN`.
+- Method-level `@PreAuthorize` rules mirror HTTP authorization rules.
+- JWT claims are validated against database-loaded Spring authorities in `JwtAuthenticationFilter`.
+- Unauthenticated requests return HTTP 401 JSON.
+- Authenticated requests without permission return HTTP 403 JSON.
+
+Changed security files:
+
+- `src/main/java/com/ecommerce/config/SecurityConfig.java`
+- `src/main/java/com/ecommerce/auth/security/JwtAuthenticationFilter.java`
+- `src/main/java/com/ecommerce/controller/CategoryController.java`
+- `src/main/java/com/ecommerce/controller/ProductController.java`
+- `src/main/java/com/ecommerce/controller/UserController.java`
+- `src/main/java/com/ecommerce/controller/CartController.java`
+- `src/main/java/com/ecommerce/controller/AddressController.java`
+- `src/main/java/com/ecommerce/controller/OrderController.java`
+- `src/main/java/com/ecommerce/controller/OrderItemController.java`
+- `src/main/java/com/ecommerce/controller/PaymentController.java`
+
+## 6. API Review
+
+### 6.1 Authentication
+
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+
+### 6.2 Existing module APIs
+
+- `/api/users`
+- `/api/categories`
+- `/api/products`
+- `/api/cart`
+- `/api/addresses`
+- `/api/orders`
+- `/api/payments`
+
+All current endpoints are scoped under the controller mappings and use DTO request/response objects.
+
+### 6.3 API findings
+
+- Authentication and protected endpoints use JWT.
+- Address, Order, Payment, and Cart ownership checks exist.
+- User CRUD lacks ownership and role separation.
+- Product create/delete status codes are inconsistent.
+- Resource not found returns HTTP 404.
+- Validation failures return HTTP 400.
+- Database conflicts and illegal state conflicts return HTTP 409.
+- Invalid JSON and enum values return HTTP 400.
+- No Swagger/OpenAPI document is configured.
+- No pagination or sorting parameters exist.
+- No CORS policy exists.
+- No API version prefix exists.
+- No standard success-envelope is used across every module.
+- No 401/403 JSON response is defined in `GlobalExceptionHandler`.
+
+## 7. Code Quality and Architecture Assessment
+
+### Strengths
+
+- Constructor-based dependency injection.
+- Concrete service classes without unnecessary interfaces or `ServiceImpl` classes.
+- DTO separation is used for request and response boundaries.
+- Bean Validation is applied to request DTOs.
+- JPA relationships are mostly explicit.
+- Cart, Address, Order, and Payment ownership checks are implemented.
+- Transactional order placement and stock locking are present.
+- Central exception handling exists.
+- The Maven and Spring application structure is recognizable and buildable.
+
+### Weaknesses
+
+- Administrative authorization is not implemented.
+- Cart and CartItem logic is duplicated.
+- Manual entity/DTO mapping is repeated.
+- Category entity uses only the canonical `categoryName` field.
+- User update logic now validates email uniqueness and hashes optional password updates.
+- Category cache create/update/delete invalidation is implemented.
+- Category create/update now reject duplicate canonical category names.
+- HTTP status codes are inconsistent.
 - No pagination or sorting.
-- No API versioning.
-- No Swagger/OpenAPI documentation.
-- No global CORS configuration.
-- Redis startup test is for development and should be removed or converted to an integration check.
+- Flyway migration management is implemented.
+- No dedicated service/update DTO separation for all modules.
+- Redis startup logic writes test data during startup.
+- Open-in-view is enabled.
 
-### 7.5 Testing
+## 8. Database and Performance Review
 
-- Only the application context load test exists.
-- Unit tests are missing for services.
-- Controller tests are missing.
-- Security tests are missing.
-- Repository/integration tests are missing.
+### Build-time database status
 
-## 8. Recommended Development Roadmap
+The fresh Maven test context connected to MySQL successfully and reported:
 
-## Phase 1: Stabilize and Secure the Existing System
+- JDBC URL: `jdbc:mysql://localhost:3306/ecommerce_db`
+- MySQL-compatible driver.
+- Hikari connection pool started.
+- Hibernate detected a 5.5.5-compatible dialect/server.
+- Hibernate warning indicated that the detected dialect/server version is no longer fully supported.
 
-### Priority: High
+### Performance concerns
 
-1. Fix exception status codes:
-   - Return `404 Not Found` for resources that do not exist.
-   - Return `400 Bad Request` for duplicate values.
-   - Add `401 Unauthorized` and `403 Forbidden` handling.
+- No pagination or sorting in list APIs.
+- Product list may trigger lazy category loading.
+- CartItem product and product category relationships may require additional queries.
+- Order history EntityGraph does not include `orderItems.product`.
+- Address and Order lazy relationships can trigger additional queries.
+- Redis category cache uses JDK serialization.
+- Category update/delete cache entries are evicted.
+- Native stock lock query can become a serialization point during checkout.
+- Open-in-view may mask lazy-loading problems.
+- No read/write query optimization or database query metrics.
+- No explicit database indexes for large order/address/payment history queries.
 
-2. Restrict endpoints using roles:
-   - `CUSTOMER`: view products and categories, manage own profile/cart/orders.
-   - `ADMIN`: manage users, categories, products, stock, orders, and coupons.
+## 9. Bugs and Defects Found
 
-3. Add a dedicated `Address` module.
+### Critical
 
-4. Improve the user module:
-   - Prevent duplicate email registration.
-   - Validate updates.
-   - Prevent password exposure.
-   - Separate registration DTO from update DTO.
+No unresolved critical role-based authorization or mock payment/order synchronization bug is currently verified.
 
-5. Improve category and product caching:
-   - Evict caches on update and delete.
-   - Cache product details and product lists.
+Mock payment remains a simulation and is not real payment verification.
 
-6. Add pagination and sorting:
+### High
 
-   ```text
-   GET /api/products?page=0&size=20&sort=price,asc
-   ```
+1. Order stores a live address relationship instead of an immutable address snapshot.
+2. Category migration and cache behavior should be monitored on old databases.
+3. Flyway baseline and migration verification are complete for local test databases.
+4. User update password and email uniqueness behavior is verified.
+5. `getUserById()` omits the ID in the response.
+6. Cart and CartItem services duplicate implementation.
+7. Category update/delete cache evictions are implemented.
+8. No database constraints for stock/quantity/price validity.
 
-7. Remove the Redis startup test or move it to a health check.
+### Medium
 
-## Phase 2: Complete the Ecommerce Catalog
+1. Product create/delete response statuses are inconsistent.
+2. CartItem update DTO includes an unused product ID.
+3. No pagination or sorting.
+4. Redis JDK serialization is not portable.
+5. Open-in-view is enabled.
+6. Redis startup runner writes test data on every startup.
+7. No real payment gateway integration.
+8. No refund or shipment workflow.
 
-### Priority: High
+## 10. Testing and Build Results
 
-1. Add `Brand` entity.
-2. Add electronics specifications.
-3. Add product variants:
-   - Color
-   - Memory
-   - Storage
-   - Screen size
-   - Processor
-4. Add multiple product images.
-5. Add warranty and replacement information.
-6. Add search:
-   - Product name
-   - Brand
-   - Category
-   - SKU
-7. Add filters:
-   - Minimum and maximum price
-   - Brand
-   - Category
-   - Stock status
-   - Rating
-   - Featured products
-8. Add product comparison.
-9. Add recently viewed products.
-10. Add inventory/stock alerts.
+### 10.1 Maven
 
-## Phase 3: Shopping Cart and Checkout
-
-### Priority: High
-
-Create the following entities:
-
-- Cart
-- CartItem
-- Address
-- Order
-- OrderItem
-- Payment
-
-Recommended order flow:
+Fresh review command:
 
 ```text
-Browse Product
-  -> Add to Cart
-  -> Update Quantity
-  -> Apply Coupon
-  -> Enter Address
-  -> Select Payment
-  -> Create Order
-  -> Decrease Stock
-  -> Generate Invoice
-  -> Send Confirmation
+mvnw.cmd clean test package
 ```
 
-Required APIs include:
+Actual result:
 
-- Cart create and update
-- Add/remove cart items
-- Select delivery address
-- Calculate totals and taxes
-- Apply discounts
-- Place order
-- View order history
-- Cancel order
+- 71 Java source files compiled.
+- Six test classes were compiled:
+  - `EcommerceApplicationTests`
+  - `SecurityAuthorizationTests`
+  - `PaymentStateSynchronizationTests`
+  - `OrderAddressSnapshotTests`
+  - `CategoryNameTests`
+  - `UserManagementTests`
+- `EcommerceApplicationTests` passed.
+- Security authorization tests passed.
+- Tests run: 26.
+- Failures: 0.
+- Errors: 0.
+- Maven package built successfully.
+- Security authorization tests passed.
+- Payment synchronization tests passed.
+- Category canonical-name tests passed.
+- Flyway V1 and baseline behavior verified on empty and copied databases.
+- Address snapshot tests passed.
+- Remaining coverage: no dedicated unit/repository/end-to-end integration test suite for all business modules.
 
-## Phase 4: Payments and Fulfillment
+### 10.2 Packaged JAR startup
 
-### Priority: Medium
+The fresh packaged JAR started successfully on a review port.
 
-Add:
+Verified startup facts:
 
-- Payment gateway integration
-- Cash on delivery
-- UPI/card/wallet support
-- Payment verification
-- Payment failure handling
-- Refund support
-- Invoice generation
-- Shipment tracking
-- Shipping provider integration
-- Order status notifications
+- Tomcat started.
+- JPA entity manager initialized.
+- Hikari created a MySQL connection.
+- Redis startup test ran successfully.
+- 43 REST mappings were registered.
+- Spring reported open-in-view as enabled.
 
-Recommended order statuses:
+### 10.3 Live API verification
+
+Verified against running JARs:
+
+- Unauthenticated `/api/products` returned HTTP 403.
+- Unauthenticated `/api/cart` returned HTTP 403.
+- A second user received HTTP 404 for another user's address.
+- Address default modification by another user returned HTTP 404.
+- Separate users received separate cart IDs.
+- Address → Cart → Order → OrderItem flow succeeded.
+- Order placement cleared the cart.
+- Stock decreased from 5 to 3 for a quantity-2 order.
+- Successful mock payment returned `SUCCESS`.
+- Failed mock payment returned `FAILED`.
+- Failed-payment order cancellation restored stock.
+- Address snapshot implementation now allows address deletion without damaging historical orders; live verification returned HTTP 204.
+- A user with `ROLE_CUSTOMER` received HTTP 403 for category POST, category PUT, category DELETE, product POST, product PUT, product DELETE, and user POST/PUT/DELETE requests.
+- The same CUSTOMER received HTTP 200 for cart, address, order, payment, category GET, and product GET requests.
+- An unauthenticated product GET returned HTTP 401.
+- Successful mock payment verified the payment became `SUCCESS` and the order became `CONFIRMED`.
+- Failed mock payment verified the payment became `FAILED` and the order remained `PENDING`.
+- Duplicate successful payment returned HTTP 409.
+- Payment request by another user for the order returned HTTP 404.
+- Payment request for a cancelled order returned HTTP 409.
+- Address update did not change the first order; it retained the original snapshot.
+- A second order created after address update used the updated address.
+- Deleting the address returned HTTP 204, and both historical order snapshots remained unchanged.
+- CATEGORY create/read/update/delete APIs were verified through an ADMIN JWT.
+- A linked product returned the original category name before category update.
+- The same product returned the updated category name after category update.
+- A restart preserved the updated category and product category name.
+- The legacy physical `name` column was absent after migration; only `category_name` remained.
+- `GET /api/users/{id}` returned the expected user ID.
+- Duplicate direct `POST /api/users` returned HTTP 409.
+- A unique email update returned the new email.
+- An email update to another user's address returned HTTP 409.
+- Password updates stored a `$2a$` BCrypt hash and never stored the plain-text value.
+- CUSTOMER access to `/api/users` returned HTTP 403.
+
+### 10.4 Flyway migration verification
+
+A backup was created before migration testing:
 
 ```text
-PENDING
-CONFIRMED
-PACKED
-SHIPPED
-OUT_FOR_DELIVERY
-DELIVERED
-CANCELLED
-RETURN_REQUESTED
-RETURNED
-REFUNDED
+C:\Users\anand\ecommerce_db_pre_flyway_backup.sql
 ```
 
-## Phase 5: Customer Features
+Verified databases:
 
-### Priority: Medium
+- `ecommerce_flyway_empty_test`
+  - Flyway applied V1 successfully.
+  - All application tables were created.
+  - Hibernate `validate` startup passed.
+- `ecommerce_flyway_copy_test`
+  - Flyway created `flyway_schema_history`.
+  - The existing copy was baselined successfully at version 1.
+  - V1 was not reapplied.
+  - Hibernate `validate` startup passed.
+  - Existing record counts remained unchanged.
 
-Add:
+Record-count verification:
 
-- Wishlist
-- Product reviews
-- Ratings
-- Review moderation
-- Recently viewed products
-- Frequently bought together
-- Product recommendations
-- Coupon and promotion management
-- Account verification
-- Forgot and reset password
-- Email notifications
-- Notification preferences
+| Table | Original | Copy |
+|---|---:|---:|
+| users | 27 | 27 |
+| categories | 8 | 8 |
+| products | 3 | 3 |
+| orders | 10 | 10 |
+| payments | 10 | 10 |
 
-## Phase 6: Admin and Seller Management
-
-### Priority: Medium
-
-Create an admin panel API for:
-
-- Dashboard statistics
-- Total users
-- Total orders
-- Revenue
-- Product stock
-- Low-stock alerts
-- Top-selling products
-- Category performance
-- User and order management
-- Coupon management
-- Order status updates
-- Cancellation/refund approval
-- Sales reports
-
-Optional seller support:
-
-- Seller registration
-- Seller verification
-- Seller product management
-- Seller payout
-- Seller order dashboard
-
-## Phase 7: Production Readiness
-
-### Priority: High
-
-1. Use database migration tools such as Flyway or Liquibase.
-2. Replace `ddl-auto=update` with controlled migrations.
-3. Add Docker and Docker Compose.
-4. Add Swagger/OpenAPI.
-5. Add structured logging.
-6. Add health endpoints and metrics.
-7. Add centralized configuration for profiles.
-8. Use `.env` or a secret manager.
-9. Add CORS and request size limits.
-10. Add rate limiting.
-11. Add transaction and concurrency protection for stock.
-12. Add integration tests and CI/CD.
-
-## 9. Suggested Database Extensions
+The original `ecommerce_db` database also contains a verified baseline-only Flyway history record:
 
 ```text
-users
-categories
-brands
-products
-product_images
-product_specifications
-product_variants
-carts
-cart_items
-addresses
-orders
-order_items
-payments
-shipments
-reviews
-wishlists
-coupons
-coupon_usage
-notifications
+version=1
+description=Existing ecommerce database
+type=BASELINE
+script=Existing ecommerce database
+success=true
 ```
 
-Key relationship changes:
+No SQL migration was applied to the original database. Its existing records were preserved.
 
-- One category has many products.
-- One brand has many products.
-- One product has many images.
-- One product has many specifications.
-- One product has many variants.
-- One user has many addresses.
-- One user has one active cart.
-- One cart has many cart items.
-- One user has many orders.
-- One order has many order items.
-- One order has one payment.
-- One order has one or more shipments.
+## 11. Completed Fixes Already Present
 
-## 10. Testing Plan
+The following fixes or implementations were present and reviewed:
 
-### Unit Tests
+- Cart and CartItem module implementation.
+- Address CRUD and ownership enforcement.
+- Order and OrderItem entities and checkout flow.
+- Mock payment service and payment status handling.
+- Native MySQL stock locking for order placement.
+- Illegal state and data integrity exception handling.
+- 404 handling for missing resources.
+- Product/category/address/order/payment DTO separation.
+- User, Cart, Address, Order, and Payment ownership lookups.
+- Unique Cart, CartItem, and Payment constraints.
+- Successful application and JAR startup.
+- Role-based HTTP and method-level authorization.
+- JWT claim validation against database-loaded authorities.
+- JSON HTTP 401 and 403 security responses.
+- ADMIN/CUSTOMER/unauthenticated authorization tests.
+- Mock payment and order status synchronization tests.
+- `UserUpdateRequest` separates administrative profile updates from create data and supports optional password changes.
+- User create/update password and email uniqueness behavior is verified.
+- Native locked payment lookup for duplicate/concurrent request protection.
+- Successful mock payments confirm the corresponding order.
+- Failed mock payments leave the order in PENDING.
+- Cancelled orders reject further payment processing.
+- Address snapshot fields are stored on each Order.
+- Existing orders are backfilled safely from live Address rows at startup.
+- The live Address relationship is optional and can be detached after address deletion.
+- Address deletion preserves historical order snapshots and returned HTTP 204 in live testing.
+- Category names now use only `categoryName`; legacy physical `name` data is backfilled and removed.
+- Category create/update/delete evict Redis cache entries.
 
-- Authentication service
-- Registration duplicate-email check
-- Password encoding
-- Product service
-- Category service
-- User service
-- JWT token generation and validation
+## 12. Pending Improvements
 
-### Integration Tests
+1. Add refresh-token and token revocation support.
+2. Add real gateway verification or webhook reconciliation.
+3. Consider replacing the remaining live Address relationship with a fully non-relational snapshot-only model after compatibility confidence.
+4. Add each future schema change as a new versioned Flyway migration.
+6. Add database constraints for quantity, stock, and price.
+7. Fix user update and duplicate-email behavior.
+8. Add logout, refresh tokens, and token revocation.
+9. Add real payment gateway verification or clearly retain mock mode.
+10. Add refunds and shipment/tracking status history.
+11. Add pagination and sorting.
+12. Remove or convert the Redis startup test.
+13. Disable open-in-view or migrate it to explicit read-only transactions.
+14. Add Swagger/OpenAPI and CORS configuration.
+15. Add rate limiting and login throttling.
+16. Add comprehensive unit, controller, repository, security, and integration tests.
 
-- Controller request/response behavior
-- Validation errors
-- Authentication and authorization
-- Database repositories
-- Redis caching
-- Stock updates
-- Order creation
+## 13. Files Requiring Attention
 
-### Security Tests
+| File | Finding |
+|---|---|
+| `pom.xml` | Flyway core, Flyway MySQL, and Spring Boot Flyway starter dependencies are configured. |
+| `src/main/java/com/ecommerce/config/SecurityConfig.java` | Role authorization, 401/403 handling, and public catalog policy are now implemented. Remaining: refresh/revocation support. |
+| `src/main/java/com/ecommerce/controller/UserController.java` | User administration is now restricted to ADMIN. |
+| `src/main/java/com/ecommerce/controller/CategoryController.java` | Customer category writes are now denied; cache update/delete eviction remains. |
+| `src/main/java/com/ecommerce/controller/ProductController.java` | Customer product writes are now denied; HTTP create/delete statuses remain inconsistent. |
+| `src/main/java/com/ecommerce/service/PaymentService.java` | Successful mock payment now confirms order and terminal states are protected; real gateway support remains pending. |
+| `src/main/java/com/ecommerce/entity/Order.java` | Stores snapshot fields and keeps the live relationship optional for compatibility. |
+| `src/main/java/com/ecommerce/config/AddressSnapshotMigration.java` | Backfills existing snapshots and makes `orders.address_id` nullable safely. |
+| `src/main/java/com/ecommerce/entity/Category.java` | Canonical `categoryName` field only. |
+| `src/main/java/com/ecommerce/config/CategoryNameMigration.java` | Backfills canonical category names and safely removes the legacy physical `name` column. |
+| `src/main/java/com/ecommerce/service/CategoryService.java` | Duplicate-name validation and cache eviction on create/update/delete. |
+| `src/main/java/com/ecommerce/service/UserService.java` | Duplicate-email, password hashing, and response-ID fixes are implemented. |
+| `src/main/java/com/ecommerce/dto/request/UserUpdateRequest.java` | Optional password and role-free administrative profile update DTO. |
+| `src/main/java/com/ecommerce/exception/DuplicateResourceException.java` | Duplicate-email conflict response returns HTTP 409. |
+| `src/main/java/com/ecommerce/service/CartService.java` | Duplicate CartItem operations. |
+| `src/main/java/com/ecommerce/service/CartItemService.java` | Duplicate cart logic and update DTO mismatch. |
+| `src/main/java/com/ecommerce/repository/OrderRepository.java` | Missing `orderItems.product` EntityGraph. |
+| `src/main/java/com/ecommerce/repository/PaymentRepository.java` | Added native payment-row locking lookup for ownership and duplicate-processing protection. |
+| `src/main/java/com/ecommerce/repository/ProductRepository.java` | Native stock lock query is database-specific. |
+| `src/main/java/com/ecommerce/config/RedisCacheConfig.java` | JDK Redis serialization. |
+| `src/main/java/com/ecommerce/RedisTestRunner.java` | Startup side effect. |
+| `src/main/java/com/ecommerce/exception/GlobalExceptionHandler.java` | Missing explicit authentication/access-denied exception responses. |
+| `src/main/resources/application.properties` | Hibernate validation and Flyway settings are configured; TRACE security logging and open-in-view remain pending production cleanup. |
+| `src/main/resources/application-local.properties` | Local database and baseline configuration. |
+| `src/main/resources/application-prod.properties` | Production database and migration settings. |
+| `src/main/resources/db/migration/V1__initial_schema.sql` | Initial database baseline for empty databases. |
+| `src/test/java/com/ecommerce/EcommerceApplicationTests.java` | Context-load-only test coverage. |
+| `src/test/java/com/ecommerce/PaymentStateSynchronizationTests.java` | Five payment/order state synchronization cases pass. |
+| `src/test/java/com/ecommerce/OrderAddressSnapshotTests.java` | Verifies that placing an order copies the selected address snapshot. |
+| `src/test/java/com/ecommerce/CategoryNameTests.java` | Verifies canonical category create, update, and duplicate-name behavior. |
+| `src/test/java/com/ecommerce/UserManagementTests.java` | Verifies user ID, duplicate email, valid email update, password hashing, and missing-user behavior. |
 
-- Public authentication endpoints
-- Protected endpoint access
-- Customer/admin authorization
-- Disabled account handling
-- Invalid or expired JWT handling
+## 14. Final Production-readiness Recommendation
 
-## 11. Recommended First Development Tasks
+**Status: NOT PRODUCTION-READY**
 
-For the next development sprint, the recommended order is:
+The project is suitable for demonstration and further development. Public deployment requires authorization, payment/order state synchronization, address snapshots, database migrations, test coverage, pagination, real security lifecycle features, and production configuration.
 
-1. Add role-based endpoint authorization.
-2. Correct exception handling and HTTP status codes.
-3. Add address management.
-4. Add cart and cart-item entities.
-5. Add order and order-item entities.
-6. Add stock validation during checkout.
-7. Add pagination, filtering, and sorting.
-8. Add Swagger/OpenAPI documentation.
-9. Add unit and integration tests.
-10. Add Docker configuration.
+The highest-priority sequence is:
 
-## 12. Suggested Folder Structure for Future Modules
-
-```text
-src/main/java/com/ecommerce/
-  auth/
-  config/
-  exception/
-  user/
-  address/
-  category/
-  brand/
-  product/
-  cart/
-  order/
-  payment/
-  shipment/
-  review/
-  wishlist/
-  coupon/
-  notification/
-```
-
-## 13. Final Summary
-
-The project currently provides a usable backend foundation for electronics e-commerce: user authentication, categories, products, users, MySQL persistence, Redis caching, validation, and JWT security are implemented.
-
-The next major milestone should be to complete secure role management and shopping domain modules, especially:
-
-1. Role-based authorization
-2. Cart
-3. Address
-4. Checkout
-5. Orders
-6. Payments
-7. Inventory management
-8. Reviews and wishlist
-9. Admin dashboard APIs
-10. Production deployment support
+1. Implement role-based authorization.
+2. Protect user, category, product, order-status, and payment-administration operations.
+3. Synchronize payment success with order confirmation.
+4. Snapshot addresses on orders.
+5. Add future schema changes only as reviewed, versioned Flyway migrations.
+6. Add database constraints and concurrency safeguards.
+7. Add complete unit, integration, repository, and security tests.
+8. Add pagination, filtering, sorting, CORS, rate limiting, Swagger/OpenAPI, and health checks.
+9. Implement real payment verification or remove/mock the payment API before production use.
+10. Add a tracked shipment and order-status history flow.

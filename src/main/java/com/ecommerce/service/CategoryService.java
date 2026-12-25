@@ -28,10 +28,14 @@ public class CategoryService {
             @CacheEvict(value = "categoryById", allEntries = true)
     })
     public CategoryResponse createCategory(CategoryRequest request) {
+        if (categoryRepository.existsByCategoryName(request.getCategoryName())) {
+            throw new IllegalArgumentException(
+                    "Category with name " + request.getCategoryName() + " already exists");
+        }
+
         Category category = new  Category();
 
         category.setCategoryName(request.getCategoryName());
-        category.setName(request.getCategoryName());
         category.setDescription(request.getDescription());
         category.setImage(request.getImage());
 
@@ -88,12 +92,23 @@ public class CategoryService {
         return categoryResponseList;
     }
 
+    @Caching(evict = {
+            @CacheEvict(value = "categories", allEntries = true),
+            @CacheEvict(value = "categoryById", allEntries = true)
+    })
     public CategoryResponse updateCategory(Long id, CategoryRequest request) {
         Category category = categoryRepository.findById(id).orElseThrow(() ->
                 new ResourceNotFoundException("Category with id " + id + " not found!"));
 
+        categoryRepository.findByCategoryName(request.getCategoryName())
+                .filter(existingCategory -> !existingCategory.getId().equals(id))
+                .ifPresent(existingCategory -> {
+                    throw new IllegalArgumentException(
+                            "Category with name " + request.getCategoryName()
+                                    + " already exists");
+                });
+
         category.setCategoryName(request.getCategoryName());
-        category.setName(request.getCategoryName());
         category.setDescription(request.getDescription());
         category.setImage(request.getImage());
 
@@ -112,6 +127,10 @@ public class CategoryService {
         return categoryResponse;
     }
 
+    @Caching(evict = {
+            @CacheEvict(value = "categories", allEntries = true),
+            @CacheEvict(value = "categoryById", allEntries = true)
+    })
     public void deleteCategory(Long id) {
        Category category = categoryRepository.findById(id).orElseThrow(() ->
                new ResourceNotFoundException("Category with id " + id + " not found!"));

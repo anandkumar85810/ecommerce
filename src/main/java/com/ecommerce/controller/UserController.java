@@ -1,18 +1,21 @@
 package com.ecommerce.controller;
 
 import com.ecommerce.dto.request.UserRequest;
+import com.ecommerce.dto.request.UserUpdateRequest;
 import com.ecommerce.dto.response.UserResponse;
 import com.ecommerce.entity.User;
 import com.ecommerce.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/users")
+@PreAuthorize("hasRole('ADMIN')")
 public class UserController {
 
     private final UserService userService;
@@ -42,7 +45,7 @@ public class UserController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<UserResponse> updateUser(@PathVariable Long id, @Valid @RequestBody UserRequest userRequest) {
+    public ResponseEntity<UserResponse> updateUser(@PathVariable Long id, @Valid @RequestBody UserUpdateRequest userRequest) {
         UserResponse response = userService.updateUser(id, userRequest);
         return ResponseEntity.ok(response);
     }

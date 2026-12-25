@@ -3,12 +3,14 @@ package com.ecommerce.controller;
 import com.ecommerce.dto.response.OrderItemResponse;
 import com.ecommerce.service.OrderItemService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/orders")
+@PreAuthorize("hasAnyRole('CUSTOMER','ADMIN')")
 public class OrderItemController {
 
     private final OrderItemService orderItemService;
